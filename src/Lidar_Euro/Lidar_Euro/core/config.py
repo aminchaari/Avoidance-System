@@ -15,6 +15,7 @@ ROBOT_HALF_H = ROBOT_H / 2.0
 
 # ── Beacon (opponent cylinder) ──
 BEACON_RADIUS = 0.035  # push from front surface to center
+OPP_RADIUS = 0.15      # adversary body radius (m)
 
 # ── Lidar fixed pose on the field (balise mount) ──
 LIDAR_X = 1.75
@@ -44,11 +45,12 @@ TRACK_TIMEOUT = 1.5     # no measurement → kill track (s)
 # ── Safety / braking ──
 A_BRAKE = 1.5           # braking deceleration (m/s²)
 T_LAT = 0.08            # latency before brakes engage (s)
-V_MAX = 0.5             # normal max speed (m/s)
-STALE_LIMIT = 0.3       # fallback speed when tracker stale (m/s)
+V_MAX = 1.0             # normal max speed (m/s)
+STALE_LIMIT = 0.5       # fallback speed when tracker stale (m/s)
 STALE_TIMEOUT = 0.3     # tracker data age → stale (s)
-MARGIN = 0.05           # extra clearance around SDF check (m)
-RISE_RATE = 2.0         # max speed-limit increase rate (m/s²)
+MARGIN = 0.03           # extra clearance around SDF check (m)
+SIDE_MARGIN = 0.01      # extra clearance on lateral side (m)
+RISE_RATE = 3.0         # max speed-limit increase rate (m/s²)
 SPEED_STEP = 0.05       # candidate speed resolution (m/s)
 TIME_STEP = 0.05        # braking sweep time resolution (s)
 

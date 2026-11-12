@@ -45,6 +45,7 @@ class SafetyNode(Node):
         self.create_subscription(Vector3, '/robot_vel_raw', self._on_vel, 10)
         self.create_subscription(Vector3, '/robot_cmd_vel_raw', self._on_cmd_vel, 10)
         self.create_subscription(Vector3, '/robot_target_raw', self._on_target, 10)
+        self.create_subscription(Float32, '/safety/margin_set', self._on_margin_set, 10)
 
         # Publisher
         self.pub_limit = self.create_publisher(Float32, '/safety/speed_limit', 10)
@@ -86,6 +87,10 @@ class SafetyNode(Node):
     def _on_target(self, msg):
         self.goal_x = msg.x
         self.goal_y = msg.y
+
+    def _on_margin_set(self, msg):
+        if msg.data >= 0.0:
+            cfg.MARGIN = float(msg.data)
 
     # ── 50 Hz compute + publish ──
 

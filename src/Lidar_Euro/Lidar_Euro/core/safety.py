@@ -42,6 +42,12 @@ def compute_speed_limit(robot_x, robot_y, robot_theta,
     cos_th = math.cos(robot_theta)
     sin_th = math.sin(robot_theta)
 
+    # Escape rule: initial distance to opponent
+    d0_box = box_sdf(
+        (opp_x - robot_x) * cos_th + (opp_y - robot_y) * sin_th,
+        -(opp_x - robot_x) * sin_th + (opp_y - robot_y) * cos_th,
+        cfg.ROBOT_HALF_W, cfg.ROBOT_HALF_H)
+
     v_top = max(cfg.V_MAX, abs(v_cmd))
     best = 0.0
 
@@ -76,9 +82,22 @@ def compute_speed_limit(robot_x, robot_y, robot_theta,
 
             # Uncertainty grows with prediction time
             sigma_tau = sigma + 0.5 * cfg.A_UNC * tau * tau
-            clearance = cfg.BEACON_RADIUS + 2.0 * sigma_tau + cfg.MARGIN
+            opp_radius = getattr(cfg, 'OPP_RADIUS', 0.15)
+            hard_limit = opp_radius + 0.01
 
-            if dist < clearance:
+            # Anisotropic clearance: tighter on the side (|local_y| > |local_x|)
+            # Front collision needs braking buffer; side passing only needs touching buffer
+            is_lateral = abs(local_y) > abs(local_x)
+            margin_eff = getattr(cfg, 'SIDE_MARGIN', 0.01) if is_lateral else cfg.MARGIN
+
+            need = opp_radius + min(1.0 * sigma_tau + margin_eff, 0.15)
+
+            # Escape rule: threshold never exceeds initial distance minus 1cm.
+            # If enemy already closer than 'need' at side/rear, robot may drive away or straight.
+            # Hard floor is physical touching (opp_radius).
+            thr = max(hard_limit, min(need, d0_box - 0.01))
+
+            if dist < thr:
                 safe = False
                 break
 
