@@ -108,8 +108,8 @@
   </div>
 
   <div class="legend">
-    <div class="legend-item"><div class="dot" style="background:#22c55e;"></div> Robot (Drag)</div>
-    <div class="legend-item"><div class="dot" style="background:#ef4444;"></div> Adversary (Arrow Keys / Drag)</div>
+    <div class="legend-item"><div class="dot" style="background:#22c55e;"></div> Robot (/robot_pose_raw)</div>
+    <div class="legend-item"><div class="dot" style="background:#ef4444;"></div> Adversary (/opponent/track)</div>
     <div class="legend-item"><div class="dot" style="background:#f59e0b;"></div> Waypoints (Click Canvas to Add)</div>
     <div class="legend-item"><div class="dot" style="background:#38bdf8;"></div> Braking Corridor</div>
   </div>
@@ -125,54 +125,42 @@
   </div>
 
   <div class="hint-box">
-    <strong>💡 Controls:</strong><br>
-    • <strong>Click table</strong> to add multiple Waypoints.<br>
-    • <strong>Use ARROW KEYS</strong> (↑ ↓ ← →) on keyboard to move Enemy in real time!<br>
-    • <strong>Drag</strong> Robot, Enemy, or Waypoints with mouse.
+    <strong>💡 Match Plan:</strong><br>
+    • Robot start: <strong>Yellow Square Center (0.25, 1.00)</strong><br>
+    • Adversary start: <strong>Blue Square Center (2.75, 1.00)</strong><br>
+    • <strong>Click canvas</strong> to give robot a waypoint sequence.<br>
+    • Press <strong>▶ START MOTION</strong>: Adversary will wander autonomously across random safe points with trapezoidal profile (up to max speed).
   </div>
 
   <div class="btn-row">
     <button class="btn-secondary" id="btn-clear-wps">Clear Waypoints</button>
-    <button class="btn-secondary" id="btn-block-robot">Spawn Enemy Ahead</button>
   </div>
 
-  <div class="section-title">STM32 Motion Dynamics</div>
+  <div class="section-title">Adversary Dynamics</div>
   <div class="param-group">
     <div class="param-row">
-      <label>Max Speed (m/s)</label>
-      <input type="number" id="cfg-vmax" step="0.05" min="0.1" max="2.5" value="1.0">
-    </div>
-    <div class="param-row">
-      <label>Accel (m/s²)</label>
-      <input type="number" id="cfg-accel" step="0.1" min="0.2" max="5.0" value="1.5">
-    </div>
-    <div class="param-row">
-      <label>Normal Decel (m/s²)</label>
-      <input type="number" id="cfg-decel" step="0.1" min="0.2" max="5.0" value="1.5">
-    </div>
-    <div class="param-row">
-      <label>Emergency Brake (m/s²)</label>
-      <input type="number" id="cfg-abrake" step="0.1" min="0.5" max="6.0" value="2.0">
-    </div>
-    <div class="param-row">
-      <label>Actuation Latency (s)</label>
-      <input type="number" id="cfg-tlat" step="0.01" min="0.0" max="0.3" value="0.08">
-    </div>
-  </div>
-
-  <div class="section-title">Safety & Geometry</div>
-  <div class="param-group">
-    <div class="param-row">
-      <label>Safety Margin (m)</label>
-      <input type="number" id="cfg-margin" step="0.02" min="0.0" max="0.5" value="0.15">
+      <label>Adversary Max Speed (m/s)</label>
+      <input type="number" id="cfg-opp-vmax" step="0.05" min="0.1" max="2.5" value="1.2">
     </div>
     <div class="param-row">
       <label>Opponent Radius (m)</label>
       <input type="number" id="cfg-opprad" step="0.01" min="0.05" max="0.3" value="0.15">
     </div>
+  </div>
+
+  <div class="section-title">Safety Corridor & Margin</div>
+  <div class="param-group">
     <div class="param-row">
-      <label>Robot Half Extents (m)</label>
-      <input type="number" id="cfg-robot-w" step="0.01" min="0.05" max="0.3" value="0.15">
+      <label>Safety Margin (m)</label>
+      <input type="number" id="cfg-margin" step="0.01" min="0.01" max="0.3" value="0.05">
+    </div>
+    <div class="param-row">
+      <label>Braking Decel (m/s²)</label>
+      <input type="number" id="cfg-abrake" step="0.1" min="0.5" max="6.0" value="2.0" disabled>
+    </div>
+    <div class="param-row">
+      <label>Actuation Latency (s)</label>
+      <input type="number" id="cfg-tlat" step="0.01" min="0.0" max="0.3" value="0.08" disabled>
     </div>
   </div>
 
@@ -198,94 +186,55 @@
   function toMetersX(px) { return px / SCALE; }
   function toMetersY(py) { return (canvas.height - py) / SCALE; }
 
+  // Load official Eurobot 2027 map image
+  const mapImg = new Image();
+  mapImg.src = 'Eurobot2027_map.png';
+
   let state = {
-    robot: { x: 0.4, y: 1.0, theta: 0.0, v_act: 0.0, v_cmd: 0.0 },
-    waypoints: [{ x: 1.5, y: 1.0 }, { x: 2.6, y: 1.5 }],
+    robot: { x: 0.25, y: 1.00, theta: 0.0, v_act: 0.0, v_cmd: 0.0 },
+    waypoints: [],
     current_wp_idx: 0,
-    target: { x: 1.5, y: 1.0 },
-    opp: { x: 1.2, y: 1.0, vx: 0.0, vy: 0.0, sigma: 0.03, valid: true },
+    target: { x: 0.25, y: 1.00 },
+    opp: { x: 2.75, y: 1.00, vx: 0.0, vy: 0.0, sigma: 0.03, valid: false },
     safety: { speed_limit: 1.0, status: "CLEAR", braking_corridor: [] },
     config: {
       v_max: 1.0, a_accel: 1.5, a_decel: 1.5, a_brake: 2.0, t_lat: 0.08,
-      margin: 0.15, opp_radius: 0.15, robot_half_w: 0.15, robot_half_h: 0.15, rise_rate: 2.0
+      margin: 0.05, opp_radius: 0.15, opp_v_max: 1.2, robot_half_w: 0.15, robot_half_h: 0.15
     },
-    flags: { running: false, ros_publish: true }
+    flags: { running: false }
   };
 
   // Dragging & Click-to-add
-  let draggingItem = null;
-  let dragWpIdx = -1;
+  let draggingWpIdx = -1;
 
   canvas.addEventListener('mousedown', (e) => {
     const rect = canvas.getBoundingClientRect();
     const mx = toMetersX(e.clientX - rect.left);
     const my = toMetersY(e.clientY - rect.top);
 
-    // Hit test: Opponent
-    if (Math.hypot(mx - state.opp.x, my - state.opp.y) < state.config.opp_radius + 0.05) {
-      draggingItem = 'opp';
-      return;
-    }
-    // Hit test: Robot
-    if (Math.hypot(mx - state.robot.x, my - state.robot.y) < 0.22) {
-      draggingItem = e.shiftKey ? 'robot_heading' : 'robot';
-      return;
-    }
     // Hit test: Existing Waypoints
     for (let i = 0; i < state.waypoints.length; i++) {
       if (Math.hypot(mx - state.waypoints[i].x, my - state.waypoints[i].y) < 0.12) {
-        draggingItem = 'wp';
-        dragWpIdx = i;
+        draggingWpIdx = i;
         return;
       }
     }
 
-    // Otherwise: Add new waypoint at clicked spot
+    // Add new waypoint
     state.waypoints.push({ x: mx, y: my });
-    sendUpdate();
+    sendWaypoints();
   });
 
   window.addEventListener('mousemove', (e) => {
-    if (!draggingItem) return;
+    if (draggingWpIdx < 0) return;
     const rect = canvas.getBoundingClientRect();
     const mx = Math.max(0.05, Math.min(FIELD_W - 0.05, toMetersX(e.clientX - rect.left)));
     const my = Math.max(0.05, Math.min(FIELD_H - 0.05, toMetersY(e.clientY - rect.top)));
-
-    if (draggingItem === 'opp') {
-      state.opp.x = mx; state.opp.y = my;
-    } else if (draggingItem === 'robot') {
-      state.robot.x = mx; state.robot.y = my;
-    } else if (draggingItem === 'robot_heading') {
-      state.robot.theta = Math.atan2(my - state.robot.y, mx - state.robot.x);
-    } else if (draggingItem === 'wp' && dragWpIdx >= 0) {
-      state.waypoints[dragWpIdx] = { x: mx, y: my };
-    }
-    sendUpdate();
+    state.waypoints[draggingWpIdx] = { x: mx, y: my };
+    sendWaypoints();
   });
 
-  window.addEventListener('mouseup', () => { draggingItem = null; dragWpIdx = -1; });
-
-  // Keyboard Arrow Controls for Opponent
-  window.addEventListener('keydown', (e) => {
-    // Ignore if typing in input box
-    if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
-
-    const STEP = 0.08;
-    let dx = 0, dy = 0;
-    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') dy += STEP;
-    else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') dy -= STEP;
-    else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') dx -= STEP;
-    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') dx += STEP;
-    else return;
-
-    e.preventDefault();
-    state.opp.x = Math.max(0.1, Math.min(FIELD_W - 0.1, state.opp.x + dx));
-    state.opp.y = Math.max(0.1, Math.min(FIELD_H - 0.1, state.opp.y + dy));
-
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'move_opp', dx: dx, dy: dy }));
-    }
-  });
+  window.addEventListener('mouseup', () => { draggingWpIdx = -1; });
 
   // WebSocket
   let ws = null;
@@ -294,6 +243,9 @@
     ws.onopen = () => {
       document.getElementById('conn-status').innerHTML = "● Live";
       document.getElementById('conn-status').style.color = "#22c55e";
+      // Send initial margin & opp speed
+      sendOppSpeed();
+      sendMargin();
     };
     ws.onclose = () => {
       document.getElementById('conn-status').innerHTML = "○ Reconnecting...";
@@ -304,9 +256,7 @@
       const data = JSON.parse(event.data);
       if (data.robot) state.robot = data.robot;
       if (data.safety) state.safety = data.safety;
-      if (data.waypoints) state.waypoints = data.waypoints;
-      if (data.current_wp_idx !== undefined) state.current_wp_idx = data.current_wp_idx;
-      if (data.opp && draggingItem !== 'opp') state.opp = data.opp;
+      if (data.opp) state.opp = data.opp;
       if (data.flags) {
         state.flags = data.flags;
         updateRunButton();
@@ -317,17 +267,33 @@
   }
   connectWS();
 
-  function sendUpdate() {
+  function sendWaypoints() {
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({
-        type: 'sync_state',
-        waypoints: state.waypoints,
-        current_wp_idx: state.current_wp_idx,
-        opp: state.opp,
-        robot: draggingItem === 'robot' || draggingItem === 'robot_heading' ? state.robot : null,
-        config: state.config,
-        flags: state.flags
-      }));
+      ws.send(JSON.stringify({ type: 'set_waypoints', waypoints: state.waypoints }));
+    }
+  }
+
+  function sendStartToggle() {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'toggle_start', running: state.flags.running }));
+    }
+  }
+
+  function sendReset() {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'reset' }));
+    }
+  }
+
+  function sendOppSpeed() {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'set_opp_vmax', opp_v_max: state.config.opp_v_max }));
+    }
+  }
+
+  function sendMargin() {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'set_margin', margin: state.config.margin }));
     }
   }
 
@@ -346,76 +312,72 @@
   btnRun.addEventListener('click', () => {
     state.flags.running = !state.flags.running;
     updateRunButton();
-    sendUpdate();
+    sendStartToggle();
   });
 
   document.getElementById('btn-clear-wps').addEventListener('click', () => {
     state.waypoints = [];
-    state.current_wp_idx = 0;
-    state.flags.running = false;
-    updateRunButton();
-    sendUpdate();
+    sendWaypoints();
   });
 
   document.getElementById('btn-reset-scene').addEventListener('click', () => {
-    state.robot = { x: 0.4, y: 1.0, theta: 0.0, v_act: 0.0, v_cmd: 0.0 };
-    state.waypoints = [{ x: 1.5, y: 1.0 }, { x: 2.6, y: 1.5 }];
-    state.current_wp_idx = 0;
-    state.opp = { x: 1.2, y: 1.0, vx: 0.0, vy: 0.0, sigma: 0.03, valid: true };
+    state.waypoints = [];
     state.flags.running = false;
+    state.robot = { x: 0.25, y: 1.00, theta: 0.0, v_act: 0.0, v_cmd: 0.0 };
+    state.opp = { x: 2.75, y: 1.00, vx: 0.0, vy: 0.0, sigma: 0.03, valid: false };
     updateRunButton();
-    sendUpdate();
+    sendReset();
   });
 
-  document.getElementById('btn-block-robot').addEventListener('click', () => {
-    const rx = state.robot.x, ry = state.robot.y, th = state.robot.theta;
-    state.opp.x = rx + 0.6 * Math.cos(th);
-    state.opp.y = ry + 0.6 * Math.sin(th);
-    sendUpdate();
+  // Parameter bindings
+  const oppVMaxInput = document.getElementById('cfg-opp-vmax');
+  oppVMaxInput.addEventListener('change', () => {
+    state.config.opp_v_max = parseFloat(oppVMaxInput.value) || 1.2;
+    sendOppSpeed();
   });
 
-  function bindInput(id, obj, key) {
-    const el = document.getElementById(id);
-    el.addEventListener('input', () => {
-      obj[key] = parseFloat(el.value);
-      sendUpdate();
-    });
-  }
-  bindInput('cfg-vmax', state.config, 'v_max');
-  bindInput('cfg-accel', state.config, 'a_accel');
-  bindInput('cfg-decel', state.config, 'a_decel');
-  bindInput('cfg-abrake', state.config, 'a_brake');
-  bindInput('cfg-tlat', state.config, 't_lat');
-  bindInput('cfg-margin', state.config, 'margin');
-  bindInput('cfg-opprad', state.config, 'opp_radius');
-  bindInput('cfg-robot-w', state.config, 'robot_half_w');
+  const marginInput = document.getElementById('cfg-margin');
+  marginInput.addEventListener('change', () => {
+    state.config.margin = parseFloat(marginInput.value) || 0.05;
+    sendMargin();
+  });
 
+  const oppRadInput = document.getElementById('cfg-opprad');
+  oppRadInput.addEventListener('input', () => {
+    state.config.opp_radius = parseFloat(oppRadInput.value) || 0.15;
+  });
+
+  // Log console
   const logConsole = document.getElementById('log-console');
   document.getElementById('btn-clear-logs').addEventListener('click', () => {
-    logConsole.innerHTML = '<div style="color:var(--muted); font-style:italic;">Logs cleared.</div>';
+    logConsole.innerHTML = "";
   });
 
   function appendLogs(logs) {
-    for (let log of logs) {
+    logs.forEach(l => {
       const row = document.createElement('div');
-      row.className = 'log-line';
-      const lvlClass = log.level === 'WARN' ? 'log-warn' : (log.level === 'ERROR' || log.level === 'FATAL') ? 'log-error' : 'log-info';
-      row.innerHTML = `<span class="log-time">[${log.time}]</span> <span class="log-node">&lt;${log.node}&gt;</span> <span class="${lvlClass}">${log.msg}</span>`;
+      row.className = "log-line";
+      const cls = l.level === 'WARN' ? 'log-warn' : (l.level === 'ERROR' || l.level === 'FATAL') ? 'log-error' : 'log-info';
+      row.innerHTML = `<span class="log-time">[${l.time}]</span> <span class="log-node">&lt;${l.node}&gt;</span> <span class="${cls}">${l.msg}</span>`;
       logConsole.appendChild(row);
-    }
+    });
     logConsole.scrollTop = logConsole.scrollHeight;
   }
 
   function updateHUD() {
-    document.getElementById('hud-limit').innerText = `${state.safety.speed_limit.toFixed(2)} m/s`;
-    document.getElementById('hud-vact').innerText = `${state.robot.v_act.toFixed(2)} m/s`;
-    document.getElementById('hud-vcmd').innerText = `${state.robot.v_cmd.toFixed(2)} m/s`;
+    document.getElementById('hud-limit').innerText = state.safety.speed_limit.toFixed(2) + " m/s";
+    document.getElementById('hud-vact').innerText = state.robot.v_act.toFixed(2) + " m/s";
+    document.getElementById('hud-vcmd').innerText = state.robot.v_cmd.toFixed(2) + " m/s";
 
-    let activeGoal = state.waypoints[state.current_wp_idx] || state.target;
-    const dgoal = Math.hypot(activeGoal.x - state.robot.x, activeGoal.y - state.robot.y);
-    const dopp = Math.hypot(state.opp.x - state.robot.x, state.opp.y - state.robot.y);
-    document.getElementById('hud-dgoal').innerText = `${dgoal.toFixed(2)} m`;
-    document.getElementById('hud-dopp').innerText = `${dopp.toFixed(2)} m`;
+    const dOpp = Math.hypot(state.robot.x - state.opp.x, state.robot.y - state.opp.y);
+    document.getElementById('hud-dopp').innerText = dOpp.toFixed(2) + " m";
+
+    let dGoal = 0.0;
+    if (state.waypoints.length > 0) {
+      const lastWp = state.waypoints[state.waypoints.length - 1];
+      dGoal = Math.hypot(state.robot.x - lastWp.x, state.robot.y - lastWp.y);
+    }
+    document.getElementById('hud-dgoal').innerText = dGoal.toFixed(2) + " m";
 
     const statusBadge = document.getElementById('hud-status');
     statusBadge.innerText = state.safety.status;
@@ -429,23 +391,32 @@
   function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // 1. Grid
-    ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
-    for (let x = 0; x <= FIELD_W; x += 0.5) {
-      ctx.beginPath(); ctx.moveTo(toPxX(x), toPxY(0)); ctx.lineTo(toPxX(x), toPxY(FIELD_H)); ctx.stroke();
+    // 1. Draw Map Image
+    if (mapImg.complete && mapImg.naturalWidth > 0) {
+      ctx.drawImage(mapImg, 0, 0, canvas.width, canvas.height);
+    } else {
+      // Fallback grid
+      ctx.fillStyle = "#090d16";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
+      for (let x = 0; x <= FIELD_W; x += 0.5) {
+        ctx.beginPath(); ctx.moveTo(toPxX(x), toPxY(0)); ctx.lineTo(toPxX(x), toPxY(FIELD_H)); ctx.stroke();
+      }
+      for (let y = 0; y <= FIELD_H; y += 0.5) {
+        ctx.beginPath(); ctx.moveTo(toPxX(0), toPxY(y)); ctx.lineTo(toPxX(FIELD_W), toPxY(y)); ctx.stroke();
+      }
     }
-    for (let y = 0; y <= FIELD_H; y += 0.5) {
-      ctx.beginPath(); ctx.moveTo(toPxX(0), toPxY(y)); ctx.lineTo(toPxX(FIELD_W), toPxY(y)); ctx.stroke();
-    }
-    ctx.strokeStyle = "#475569"; ctx.lineWidth = 4;
-    ctx.strokeRect(toPxX(0), toPxY(FIELD_H), toPxX(FIELD_W), toPxX(FIELD_H));
+
+    // Border line
+    ctx.strokeStyle = "rgba(71, 85, 105, 0.6)"; ctx.lineWidth = 3;
+    ctx.strokeRect(toPxX(0), toPxY(FIELD_H), toPxX(FIELD_W), toPxY(FIELD_H));
 
     // 2. Waypoints Path Line
     if (state.waypoints.length > 0) {
-      ctx.strokeStyle = "rgba(245, 158, 11, 0.4)"; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.7)"; ctx.lineWidth = 2.5; ctx.setLineDash([6, 6]);
       ctx.beginPath();
       ctx.moveTo(toPxX(state.robot.x), toPxY(state.robot.y));
-      for (let i = state.current_wp_idx; i < state.waypoints.length; i++) {
+      for (let i = 0; i < state.waypoints.length; i++) {
         ctx.lineTo(toPxX(state.waypoints[i].x), toPxY(state.waypoints[i].y));
       }
       ctx.stroke();
@@ -455,19 +426,18 @@
     // 3. Draw Waypoints
     state.waypoints.forEach((wp, idx) => {
       const wx = toPxX(wp.x), wy = toPxY(wp.y);
-      const isCurrent = (idx === state.current_wp_idx);
-      ctx.fillStyle = isCurrent ? "#f59e0b" : "#64748b";
-      ctx.beginPath(); ctx.arc(wx, wy, isCurrent ? 14 : 10, 0, 2*Math.PI); ctx.fill();
+      ctx.fillStyle = "#f59e0b";
+      ctx.beginPath(); ctx.arc(wx, wy, 12, 0, 2*Math.PI); ctx.fill();
       ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
 
-      ctx.fillStyle = "#000"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
-      ctx.fillText(idx + 1, wx, wy + 3);
+      ctx.fillStyle = "#000"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+      ctx.fillText(idx + 1, wx, wy + 4);
     });
 
     // 4. Braking Corridor
     if (state.safety.braking_corridor && state.safety.braking_corridor.length > 1) {
-      ctx.fillStyle = "rgba(56, 189, 248, 0.2)";
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.8)";
+      ctx.fillStyle = "rgba(56, 189, 248, 0.25)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(toPxX(state.safety.braking_corridor[0].x), toPxY(state.safety.braking_corridor[0].y));
@@ -478,35 +448,150 @@
       ctx.fill(); ctx.stroke();
     }
 
-    // 5. Adversary Robot
+    // 5. Adversary Robot (Position from /opponent/track or start position)
     const ox = toPxX(state.opp.x), oy = toPxY(state.opp.y);
     const oppPxR = state.config.opp_radius * SCALE;
-    ctx.fillStyle = "rgba(239, 68, 68, 0.25)";
-    ctx.beginPath(); ctx.arc(ox, oy, oppPxR, 0, 2*Math.PI); ctx.fill();
-    ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = "#ef4444";
-    ctx.beginPath(); ctx.arc(ox, oy, 8, 0, 2*Math.PI); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
-    ctx.fillText("ENEMY", ox, oy - oppPxR - 6);
 
-    // 6. Robot Footprint
+    // Outer dark stroke for crisp contrast against any table color
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#000000";
+    ctx.beginPath(); ctx.arc(ox, oy, oppPxR, 0, 2*Math.PI); ctx.stroke();
+
+    // 100% Solid Opaque Fill (completely blocks map underneath)
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath(); ctx.arc(ox, oy, oppPxR, 0, 2*Math.PI); ctx.fill();
+
+    // Inner bright white stroke (3.5px)
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(ox, oy, oppPxR, 0, 2*Math.PI); ctx.stroke();
+
+    // Center beacon mast (yellow cylinder top with black ring)
+    ctx.fillStyle = "#fbbf24";
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(ox, oy, 9, 0, 2*Math.PI); ctx.fill(); ctx.stroke();
+
+    // Tracker uncertainty circle (sigma)
+    if (state.opp.sigma && state.opp.sigma > 0.005) {
+      const sigPx = state.opp.sigma * SCALE;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.arc(ox, oy, sigPx, 0, 2*Math.PI); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Velocity vector arrow with black shadow/stroke
+    if (Math.hypot(state.opp.vx, state.opp.vy) > 0.05) {
+      const vxLen = state.opp.vx * SCALE * 0.4;
+      const vyLen = -state.opp.vy * SCALE * 0.4;
+
+      // Black backdrop stroke
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 5.5;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + vxLen, oy + vyLen); ctx.stroke();
+
+      // Bright yellow/orange foreground arrow
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + vxLen, oy + vyLen); ctx.stroke();
+    }
+
+    // High-contrast Pill Badge for Adversary Label
+    const oppTag = state.opp.valid ? "ADVERSARY (TRACKED)" : "ADVERSARY (START POSE)";
+    ctx.font = "bold 11px monospace";
+    const tagW = ctx.measureText(oppTag).width;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
+    ctx.strokeStyle = state.opp.valid ? "#ef4444" : "#f59e0b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(ox - tagW/2 - 7, oy - oppPxR - 24, tagW + 14, 18, 4);
+    } else {
+      ctx.rect(ox - tagW/2 - 7, oy - oppPxR - 24, tagW + 14, 18);
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = state.opp.valid ? "#fca5a5" : "#fde68a";
+    ctx.textAlign = "center";
+    ctx.fillText(oppTag, ox, oy - oppPxR - 11);
+
+    // 6. Main Robot Footprint (Driven by /robot_pose_raw)
     const rx = toPxX(state.robot.x), ry = toPxY(state.robot.y);
     const rw = state.config.robot_half_w * 2 * SCALE;
-    const rh = state.config.robot_half_w * 2 * SCALE;
+    const rh = state.config.robot_half_h * 2 * SCALE;
 
     ctx.save();
     ctx.translate(rx, ry);
     ctx.rotate(-state.robot.theta);
 
-    ctx.fillStyle = "rgba(34, 197, 94, 0.25)";
-    ctx.fillRect(-rw/2, -rh/2, rw, rh);
-    ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 3;
+    // Outer dark stroke for high contrast on yellow/green table
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#000000";
     ctx.strokeRect(-rw/2, -rh/2, rw, rh);
 
-    ctx.strokeStyle = "#fff"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(rw/2 + 15, 0); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(rw/2 + 15, 0); ctx.lineTo(rw/2 + 5, -6); ctx.lineTo(rw/2 + 5, 6); ctx.fill();
+    // 100% Solid Opaque Fill (completely blocks map underneath)
+    ctx.fillStyle = "#10b981";
+    ctx.fillRect(-rw/2, -rh/2, rw, rh);
+
+    // Inner bright white stroke (3.5px)
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = "#ffffff";
+    ctx.strokeRect(-rw/2, -rh/2, rw, rh);
+
+    // Heading Arrow with bold black outline
+    // Black backdrop outline
+    ctx.strokeStyle = "#000000";
+    ctx.fillStyle = "#000000";
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(rw/2 + 18, 0); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(rw/2 + 22, 0);
+    ctx.lineTo(rw/2 + 8, -8);
+    ctx.lineTo(rw/2 + 8, 8);
+    ctx.closePath();
+    ctx.fill();
+
+    // White foreground arrow
+    ctx.strokeStyle = "#ffffff";
+    ctx.fillStyle = "#ffffff";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(rw/2 + 18, 0); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(rw/2 + 20, 0);
+    ctx.lineTo(rw/2 + 10, -6);
+    ctx.lineTo(rw/2 + 10, 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Center axle dot
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 4, 0, 2*Math.PI); ctx.fill(); ctx.stroke();
+
     ctx.restore();
+
+    // High-contrast Pill Badge for Robot Label
+    const rLabel = "MY ROBOT";
+    ctx.font = "bold 11px monospace";
+    const rTextW = ctx.measureText(rLabel).width;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
+    ctx.strokeStyle = "#10b981";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(rx - rTextW/2 - 7, ry - rh/2 - 24, rTextW + 14, 18, 4);
+    } else {
+      ctx.rect(rx - rTextW/2 - 7, ry - rh/2 - 24, rTextW + 14, 18);
+    }
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#6ee7b7";
+    ctx.textAlign = "center";
+    ctx.fillText(rLabel, rx, ry - rh/2 - 11);
 
     requestAnimationFrame(draw);
   }

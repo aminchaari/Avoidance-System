@@ -1,8 +1,8 @@
 """
-rshow_node.py — Interactive web studio and STM32 motion mimic simulator for Eurobot avoidance.
+rshow_node.py — Pure visualization dashboard and mission control for Eurobot avoidance.
 Runs a Tornado web server + WebSocket at http://localhost:8080.
-Publishes mock STM32 topics (/robot_pose_raw, /robot_vel_raw, /robot_cmd_vel_raw, /robot_target_raw)
-and mock opponent position (/opponent/position) while listening to /safety/speed_limit and /rosout.
+Subscribes to live ROS 2 topics (/robot_pose_raw, /opponent/track, /safety/speed_limit, /rosout).
+Never synthesizes mock kinematics or positions; completely decoupled from simulation nodes.
 """
 import os
 import math
@@ -15,8 +15,8 @@ import tornado.websocket
 
 import rclpy
 from rclpy.node import Node
-from geometry_msgs.msg import Vector3
-from std_msgs.msg import Float32, Float64MultiArray, String
+from geometry_msgs.msg import Vector3, PoseArray, Pose
+from std_msgs.msg import Float32, Float64MultiArray, String, Bool
 from rcl_interfaces.msg import Log
 
 from Lidar_Euro.core.safety import slide_position
@@ -27,133 +27,120 @@ class RShowNode(Node):
         super().__init__('rshow_node')
         self.hub = ws_hub
 
-        # Publishers (Mimicking STM32 + Lidar)
-        self.pub_pose = self.create_publisher(Vector3, '/robot_pose_raw', 10)
-        self.pub_vel = self.create_publisher(Vector3, '/robot_vel_raw', 10)
-        self.pub_cmd_vel = self.create_publisher(Vector3, '/robot_cmd_vel_raw', 10)
-        self.pub_target = self.create_publisher(Vector3, '/robot_target_raw', 10)
-        self.pub_opp_pos = self.create_publisher(Vector3, '/opponent/position', 10)
+        # Publishers (Mission control & parameter tuning)
+        self.pub_waypoints = self.create_publisher(PoseArray, '/mission/waypoints', 10)
+        self.pub_start = self.create_publisher(Bool, '/mission/start', 10)
+        self.pub_reset = self.create_publisher(Bool, '/mission/reset', 10)
+        self.pub_opp_speed = self.create_publisher(Float32, '/simulator/opp_max_speed', 10)
         self.pub_margin = self.create_publisher(Float32, '/safety/margin_set', 10)
 
-        # Subscribers (Listening to real avoidance pipeline)
-        self.create_subscription(Float32, '/safety/speed_limit', self._on_speed_limit, 10)
-        self.create_subscription(Float64MultiArray, '/opponent/track', self._on_opponent_track, 10)
+        # Wire hub callbacks to ROS publishers
+        self.hub.on_waypoints_change = self._broadcast_waypoints
+        self.hub.on_start_toggle = self._broadcast_start
+        self.hub.on_reset_trigger = self._broadcast_reset
+        self.hub.on_opp_speed_change = self._broadcast_opp_speed
+        self.hub.on_margin_change = self._broadcast_margin
+
+        # Subscribers (Pure observation of real/simulated pipeline)
+        self.create_subscription(Vector3, '/robot_pose_raw', self._on_robot_pose, 50)
+        self.create_subscription(Vector3, '/robot_vel_raw', self._on_robot_vel, 50)
+        self.create_subscription(Vector3, '/robot_cmd_vel_raw', self._on_robot_cmd_vel, 50)
+        self.create_subscription(Vector3, '/robot_target_raw', self._on_robot_target, 50)
+        self.create_subscription(Float64MultiArray, '/opponent/track', self._on_opponent_track, 50)
+        self.create_subscription(Float32, '/safety/speed_limit', self._on_speed_limit, 50)
         self.create_subscription(String, '/avoidance/status', self._on_avoidance_status, 10)
         self.create_subscription(Log, '/rosout', self._on_rosout, 50)
 
-        # Simulation loop at 50 Hz
-        self.timer = self.create_timer(1.0 / 50.0, self._sim_tick)
-        self.last_tick = self.get_clock().now().nanoseconds * 1e-9
-
-        # Avoidance pipeline feedback
-        self.current_limit = 1.0
-        self.current_status = "CLEAR"
+        # 30 Hz web broadcast timer
+        self.create_timer(1.0 / 30.0, self._render_corridor_and_broadcast)
 
         self.get_logger().info('RShow Node started. Open http://localhost:8080 in your browser.')
 
-    def _on_speed_limit(self, msg: Float32):
-        self.current_limit = float(msg.data)
-        self.hub.state['safety']['speed_limit'] = self.current_limit
+    def _on_robot_pose(self, msg: Vector3):
+        r = self.hub.state['robot']
+        r['x'] = float(msg.x)
+        r['y'] = float(msg.y)
+        r['theta'] = float(msg.z)
+
+    def _on_robot_vel(self, msg: Vector3):
+        self.hub.state['robot']['v_act'] = float(msg.x)
+
+    def _on_robot_cmd_vel(self, msg: Vector3):
+        self.hub.state['robot']['v_cmd'] = float(msg.x)
+
+    def _on_robot_target(self, msg: Vector3):
+        self.hub.state['target']['x'] = float(msg.x)
+        self.hub.state['target']['y'] = float(msg.y)
 
     def _on_opponent_track(self, msg: Float64MultiArray):
+        # [stamp, x, y, vx, vy, sigma, valid]
         if len(msg.data) >= 7:
-            self.hub.state['opp']['vx'] = msg.data[3]
-            self.hub.state['opp']['vy'] = msg.data[4]
-            self.hub.state['opp']['sigma'] = msg.data[5]
-            self.hub.state['opp']['valid'] = bool(msg.data[6] > 0.5)
+            opp = self.hub.state['opp']
+            is_valid = bool(msg.data[6] > 0.5)
+            opp['valid'] = is_valid
+            opp['sigma'] = float(msg.data[5])
+            if is_valid:
+                opp['x'] = float(msg.data[1])
+                opp['y'] = float(msg.data[2])
+                opp['vx'] = float(msg.data[3])
+                opp['vy'] = float(msg.data[4])
+
+    def _on_speed_limit(self, msg: Float32):
+        self.hub.state['safety']['speed_limit'] = float(msg.data)
 
     def _on_avoidance_status(self, msg: String):
-        self.current_status = msg.data
-        self.hub.state['safety']['status'] = self.current_status
+        self.hub.state['safety']['status'] = msg.data
 
     def _on_rosout(self, msg: Log):
         level_map = {10: 'DEBUG', 20: 'INFO', 30: 'WARN', 40: 'ERROR', 50: 'FATAL'}
-        level_str = level_map.get(msg.level, 'INFO')
         entry = {
             'time': f"{msg.stamp.sec % 10000}.{msg.stamp.nanosec // 1000000:03d}",
             'node': msg.name,
-            'level': level_str,
+            'level': level_map.get(msg.level, 'INFO'),
             'msg': msg.msg
         }
         self.hub.add_log(entry)
 
-    def _sim_tick(self):
-        now = self.get_clock().now().nanoseconds * 1e-9
-        dt = now - self.last_tick
-        self.last_tick = now
-        if dt <= 0.0 or dt > 0.2:
-            return
+    def _broadcast_waypoints(self, wps):
+        msg = PoseArray()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.header.frame_id = 'map'
+        for w in wps:
+            p = Pose()
+            p.position.x = float(w['x'])
+            p.position.y = float(w['y'])
+            msg.poses.append(p)
+        self.pub_waypoints.publish(msg)
 
+    def _broadcast_start(self, is_running):
+        msg = Bool()
+        msg.data = bool(is_running)
+        self.pub_start.publish(msg)
+
+    def _broadcast_reset(self):
+        msg = Bool()
+        msg.data = True
+        self.pub_reset.publish(msg)
+
+    def _broadcast_opp_speed(self, speed):
+        msg = Float32()
+        msg.data = float(speed)
+        self.pub_opp_speed.publish(msg)
+
+    def _broadcast_margin(self, margin):
+        msg = Float32()
+        msg.data = float(margin)
+        self.pub_margin.publish(msg)
+
+    def _render_corridor_and_broadcast(self):
         r = self.hub.state['robot']
-        waypoints = self.hub.state['waypoints']
-        current_wp_idx = self.hub.state['current_wp_idx']
-        opp = self.hub.state['opp']
         cfg = self.hub.state['config']
-        flags = self.hub.state['flags']
+        tgt = self.hub.state['target']
 
-        # Determine current target
-        if waypoints and current_wp_idx < len(waypoints):
-            current_target = waypoints[current_wp_idx]
-        else:
-            current_target = self.hub.state['target']
-
-        # ── 1. STM32 Motion Mimic ──
-        dx = current_target['x'] - r['x']
-        dy = current_target['y'] - r['y']
+        dx = tgt['x'] - r['x']
+        dy = tgt['y'] - r['y']
         dist_to_goal = math.hypot(dx, dy)
 
-        is_running = flags.get('running', False)
-
-        if is_running and dist_to_goal > 0.03:
-            # Desired heading to goal
-            target_heading = math.atan2(dy, dx)
-            heading_diff = math.atan2(math.sin(target_heading - r['theta']),
-                                      math.cos(target_heading - r['theta']))
-
-            # Turn towards target
-            r['theta'] += math.copysign(min(abs(heading_diff), 4.0 * dt), heading_diff)
-
-            # Trapezoidal profile calculation
-            a_decel = max(0.1, cfg['a_decel'])
-            v_max = cfg['v_max']
-            a_accel = cfg['a_accel']
-
-            d_decel = (r['v_act'] ** 2) / (2.0 * a_decel)
-            if dist_to_goal <= d_decel:
-                v_target = math.sqrt(2.0 * a_decel * dist_to_goal)
-            else:
-                v_target = min(v_max, r['v_act'] + a_accel * dt)
-
-            # If still aligning (> 30 deg), drive slower forward while turning
-            if abs(heading_diff) > 0.5:
-                v_target *= max(0.1, math.cos(heading_diff))
-
-            r['v_cmd'] = v_target
-
-            # Clamped by safety limit
-            allowed_v = min(v_target, self.current_limit)
-            if allowed_v < r['v_act']:
-                r['v_act'] = max(0.0, r['v_act'] - cfg['a_brake'] * dt)
-            else:
-                r['v_act'] = min(allowed_v, r['v_act'] + a_accel * dt)
-
-            r['x'] += r['v_act'] * math.cos(r['theta']) * dt
-            r['y'] += r['v_act'] * math.sin(r['theta']) * dt
-        elif is_running and dist_to_goal <= 0.03:
-            # Reached current waypoint
-            r['v_act'] = 0.0
-            r['v_cmd'] = 0.0
-            if waypoints and current_wp_idx < len(waypoints) - 1:
-                self.hub.state['current_wp_idx'] += 1
-            else:
-                # All waypoints completed
-                flags['running'] = False
-        else:
-            # Turning on spot / paused
-            r['v_act'] = max(0.0, r['v_act'] - cfg['a_brake'] * dt)
-            r['v_cmd'] = max(0.05, r['v_act']) if is_running else 0.0
-
-        # ── 2. Compute Corridor Polygon for Canvas Render ──
         v_eff = max(r['v_act'], 0.05)
         t_stop = cfg['t_lat'] + v_eff / cfg['a_brake']
         hw = cfg['robot_half_w']
@@ -171,29 +158,6 @@ class RShowNode(Node):
         ]
         self.hub.state['safety']['braking_corridor'] = corridor
 
-        # ── 3. Publish to ROS 2 Topics if enabled ──
-        if flags.get('ros_publish', True):
-            p_msg = Vector3(x=float(r['x']), y=float(r['y']), z=float(r['theta']))
-            self.pub_pose.publish(p_msg)
-
-            v_msg = Vector3(x=float(r['v_act']), y=0.0, z=0.0)
-            self.pub_vel.publish(v_msg)
-
-            cv_msg = Vector3(x=float(r['v_cmd']), y=0.0, z=0.0)
-            self.pub_cmd_vel.publish(cv_msg)
-
-            tg_msg = Vector3(x=float(current_target['x']), y=float(current_target['y']), z=0.0)
-            self.pub_target.publish(tg_msg)
-
-            op_msg = Vector3(x=float(opp['x']), y=float(opp['y']), z=0.0)
-            self.pub_opp_pos.publish(op_msg)
-
-            # Broadcast live safety margin
-            m_msg = Float32()
-            m_msg.data = float(cfg.get('margin', 0.15))
-            self.pub_margin.publish(m_msg)
-
-        # Broadcast state
         self.hub.broadcast()
 
 
@@ -202,19 +166,27 @@ class WebSocketHub:
         self.clients = set()
         self.pending_logs = []
         self.loop = None
+
+        # Callbacks hooked up by RShowNode
+        self.on_waypoints_change = None
+        self.on_start_toggle = None
+        self.on_reset_trigger = None
+        self.on_opp_speed_change = None
+        self.on_margin_change = None
+
         self.state = {
-            'robot': {'x': 0.5, 'y': 1.0, 'theta': 0.0, 'v_act': 0.0, 'v_cmd': 0.0},
-            'target': {'x': 2.5, 'y': 1.0},
-            'waypoints': [{'x': 2.5, 'y': 1.0}],
+            'robot': {'x': 0.25, 'y': 1.00, 'theta': 0.0, 'v_act': 0.0, 'v_cmd': 0.0},
+            'target': {'x': 0.25, 'y': 1.00},
+            'waypoints': [],
             'current_wp_idx': 0,
-            'opp': {'x': 1.8, 'y': 1.0, 'vx': 0.0, 'vy': 0.0, 'sigma': 0.03, 'valid': True},
+            'opp': {'x': 2.75, 'y': 1.00, 'vx': 0.0, 'vy': 0.0, 'sigma': 0.03, 'valid': False},
             'safety': {'speed_limit': 1.0, 'status': 'CLEAR', 'braking_corridor': []},
             'config': {
                 'v_max': 1.0, 'a_accel': 1.5, 'a_decel': 1.5, 'a_brake': 2.0, 't_lat': 0.08,
-                'margin': 0.05, 'opp_radius': 0.15, 'robot_half_w': 0.15, 'robot_half_h': 0.15,
-                'rise_rate': 2.0
+                'margin': 0.05, 'opp_radius': 0.15, 'opp_v_max': 1.2,
+                'robot_half_w': 0.15, 'robot_half_h': 0.15
             },
-            'flags': {'running': False, 'ros_publish': True}
+            'flags': {'running': False}
         }
 
     def add_log(self, entry):
@@ -231,7 +203,8 @@ class WebSocketHub:
             'waypoints': self.state['waypoints'],
             'current_wp_idx': self.state['current_wp_idx'],
             'opp': self.state['opp'],
-            'flags': self.state['flags']
+            'flags': self.state['flags'],
+            'config': self.state['config']
         }
         if self.pending_logs:
             payload['logs'] = list(self.pending_logs)
@@ -239,7 +212,6 @@ class WebSocketHub:
 
         msg = json.dumps(payload)
 
-        # Thread-safe dispatch to Tornado event loop
         def _send():
             for c in list(self.clients):
                 try:
@@ -270,26 +242,39 @@ class WSHandler(tornado.websocket.WebSocketHandler):
         try:
             data = json.loads(message)
             msg_type = data.get('type')
-            if msg_type == 'sync_state':
-                if 'target' in data:
-                    self.hub.state['target'].update(data['target'])
-                if 'waypoints' in data:
-                    self.hub.state['waypoints'] = data['waypoints']
-                if 'current_wp_idx' in data:
-                    self.hub.state['current_wp_idx'] = data['current_wp_idx']
-                if 'opp' in data:
-                    self.hub.state['opp'].update(data['opp'])
-                if 'robot' in data and data['robot']:
-                    self.hub.state['robot'].update(data['robot'])
-                if 'config' in data:
-                    self.hub.state['config'].update(data['config'])
-                if 'flags' in data:
-                    self.hub.state['flags'].update(data['flags'])
-            elif msg_type == 'move_opp':
-                # Move adversary by dx, dy
-                opp = self.hub.state['opp']
-                opp['x'] = max(0.1, min(2.9, opp['x'] + data.get('dx', 0.0)))
-                opp['y'] = max(0.1, min(1.9, opp['y'] + data.get('dy', 0.0)))
+
+            if msg_type == 'set_waypoints':
+                wps = data.get('waypoints', [])
+                self.hub.state['waypoints'] = wps
+                if self.hub.on_waypoints_change:
+                    self.hub.on_waypoints_change(wps)
+
+            elif msg_type == 'toggle_start':
+                running = bool(data.get('running', False))
+                self.hub.state['flags']['running'] = running
+                if self.hub.on_start_toggle:
+                    self.hub.on_start_toggle(running)
+
+            elif msg_type == 'reset':
+                self.hub.state['flags']['running'] = False
+                self.hub.state['waypoints'] = []
+                self.hub.state['robot'] = {'x': 0.25, 'y': 1.00, 'theta': 0.0, 'v_act': 0.0, 'v_cmd': 0.0}
+                self.hub.state['opp'] = {'x': 2.75, 'y': 1.00, 'vx': 0.0, 'vy': 0.0, 'sigma': 0.03, 'valid': False}
+                if self.hub.on_reset_trigger:
+                    self.hub.on_reset_trigger()
+
+            elif msg_type == 'set_opp_vmax':
+                v = float(data.get('opp_v_max', 1.2))
+                self.hub.state['config']['opp_v_max'] = v
+                if self.hub.on_opp_speed_change:
+                    self.hub.on_opp_speed_change(v)
+
+            elif msg_type == 'set_margin':
+                m = float(data.get('margin', 0.05))
+                self.hub.state['config']['margin'] = m
+                if self.hub.on_margin_change:
+                    self.hub.on_margin_change(m)
+
         except Exception:
             pass
 

@@ -24,23 +24,23 @@ LIDAR_YAW = 3.6       # radians
 ANGLE_SIGN = -1.0      # scan direction correction
 
 # ── Beacon detection ──
-MIN_RANGE = 0.20
-MAX_RANGE = 1.50
+MIN_RANGE = 0.15
+MAX_RANGE = 3.60
 CLUSTER_GAP = 0.10     # max Euclidean gap inside one cluster (m)
 MAX_INDEX_GAP = 3       # max missing beam indices between cluster points
-MIN_POINTS = 7          # minimum beams hitting a valid beacon
-MIN_CHORD = 0.05        # beacon chord lower bound (m)
-MAX_CHORD = 0.15        # beacon chord upper bound (m)
+MIN_POINTS = 3          # minimum beams hitting a valid beacon
+MIN_CHORD = 0.03        # beacon chord lower bound (m)
+MAX_CHORD = 0.18        # beacon chord upper bound (m)
 WALL_MASK_MARGIN = 0.05 # how close to wall = masked (m)
 
 # ── Alpha-beta tracker ──
-ALPHA = 0.5             # position smoothing gain
-BETA = 0.1              # velocity smoothing gain
+ALPHA = 0.6             # position smoothing gain
+BETA = 0.2              # velocity smoothing gain
 SIGMA_MEAS = 0.03       # measurement noise floor (m)
 A_UNC = 0.5             # uncertainty growth acceleration (m/s²)
-GATE_BASE = 0.20        # gating base radius (m)
+GATE_BASE = 0.45        # gating base radius (m)
 V_OPP_MAX = 2.0         # clamp opponent speed (m/s)
-TRACK_TIMEOUT = 1.5     # no measurement → kill track (s)
+TRACK_TIMEOUT = 1.0     # no measurement → kill track (s)
 
 # ── Safety / braking ──
 A_BRAKE = 1.5           # braking deceleration (m/s²)

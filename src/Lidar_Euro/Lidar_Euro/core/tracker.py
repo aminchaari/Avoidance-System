@@ -24,15 +24,13 @@ class AlphaBetaTracker:
         self.last_meas_time = None
 
     def predict(self, dt):
-        """Advance position by velocity * dt. Grow uncertainty with age."""
+        """Advance position by velocity * dt. Clamp within field bounds."""
+        if not self.valid:
+            return
         self.x += self.vx * dt
         self.y += self.vy * dt
-
-        # Uncertainty grows quadratically with age since last measurement
-        if self.last_meas_time is not None:
-            # sigma is recomputed from scratch each predict; age tracked externally
-            pass
-        # (sigma growth applied in get_state via age parameter)
+        self.x = max(0.05, min(self.cfg.FIELD_W - 0.05, self.x))
+        self.y = max(0.05, min(self.cfg.FIELD_H - 0.05, self.y))
 
     def _age(self, now):
         """Seconds since last measurement."""
@@ -93,6 +91,8 @@ class AlphaBetaTracker:
         """Kill track if no measurement for too long."""
         if self._age(now) > self.cfg.TRACK_TIMEOUT:
             self.valid = False
+            self.vx = 0.0
+            self.vy = 0.0
 
     def get_state(self, stamp):
         """

@@ -10,20 +10,29 @@ def build_wall_mask(angle_min, angle_inc, num_beams,
                     lx, ly, lyaw, angle_sign,
                     field_w, field_h, margin=0.05):
     """
-    Pre-compute beam indices that hit field border walls.
-    A beam is masked if its projected endpoint (at any range up to field diagonal)
-    lands within 'margin' of a wall edge.
+    Pre-compute beam indices that point away from or outside the field.
+    A beam is masked if its ray does not enter the table interior [margin, field_w-margin] x [margin, field_h-margin].
     Returns frozenset of masked beam indices.
     """
-    max_r = math.hypot(field_w, field_h)
     mask = set()
     for i in range(num_beams):
         theta = angle_min + i * angle_inc
-        mx, my = lidar_to_map(max_r, theta, lx, ly, lyaw, angle_sign)
-        # Check proximity to each wall
-        if (mx < margin or mx > field_w - margin or
-                my < margin or my > field_h - margin):
+        phi = angle_sign * theta + lyaw
+        dx = math.cos(phi)
+        dy = math.sin(phi)
+
+        # Lidar is mounted at balise at y <= 0 looking into field y in [0, field_h]
+        # Ray must have positive component towards field to enter
+        if dy <= 1e-6:
             mask.add(i)
+            continue
+
+        # Distance to enter field y = margin
+        t_entry = (margin - ly) / dy
+        x_entry = lx + t_entry * dx
+        if not (margin <= x_entry <= field_w - margin):
+            mask.add(i)
+
     return frozenset(mask)
 
 
