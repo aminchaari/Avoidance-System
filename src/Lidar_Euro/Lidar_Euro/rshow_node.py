@@ -17,7 +17,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, DurabilityPolicy
 from geometry_msgs.msg import Vector3, PoseArray, Pose
-from std_msgs.msg import Float32, Float64MultiArray, String, Bool, Int32
+from std_msgs.msg import Float32, Float64MultiArray, Bool, Int32
 from rcl_interfaces.msg import Log
 
 from Lidar_Euro.core.safety import slide_position
