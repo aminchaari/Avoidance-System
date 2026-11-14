@@ -15,8 +15,9 @@ import tornado.websocket
 
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import QoSProfile, DurabilityPolicy
 from geometry_msgs.msg import Vector3, PoseArray, Pose
-from std_msgs.msg import Float32, Float64MultiArray, String, Bool
+from std_msgs.msg import Float32, Float64MultiArray, String, Bool, Int32
 from rcl_interfaces.msg import Log
 
 from Lidar_Euro.core.safety import slide_position
@@ -48,7 +49,8 @@ class RShowNode(Node):
         self.create_subscription(Vector3, '/robot_target_raw', self._on_robot_target, 50)
         self.create_subscription(Float64MultiArray, '/opponent/track', self._on_opponent_track, 50)
         self.create_subscription(Float32, '/safety/speed_limit', self._on_speed_limit, 50)
-        self.create_subscription(String, '/avoidance/status', self._on_avoidance_status, 10)
+        status_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.create_subscription(Int32, '/status', self._on_avoidance_status, status_qos)
         self.create_subscription(Log, '/rosout', self._on_rosout, 50)
 
         # 30 Hz web broadcast timer
@@ -88,8 +90,8 @@ class RShowNode(Node):
     def _on_speed_limit(self, msg: Float32):
         self.hub.state['safety']['speed_limit'] = float(msg.data)
 
-    def _on_avoidance_status(self, msg: String):
-        self.hub.state['safety']['status'] = msg.data
+    def _on_avoidance_status(self, msg: Int32):
+        self.hub.state['safety']['status'] = 'BLOCKED' if msg.data == 1 else 'CLEAR'
 
     def _on_rosout(self, msg: Log):
         level_map = {10: 'DEBUG', 20: 'INFO', 30: 'WARN', 40: 'ERROR', 50: 'FATAL'}

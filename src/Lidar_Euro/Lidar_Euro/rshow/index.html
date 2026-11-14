@@ -35,9 +35,8 @@
   }
   .hud-val { font-weight: bold; color: var(--primary); }
   .badge { padding: 3px 8px; border-radius: 4px; font-weight: bold; font-size: 11px; }
-  .badge-clear { background: rgba(34, 197, 94, 0.2); color: var(--success); border: 1px solid var(--success); }
-  .badge-slowing { background: rgba(245, 158, 11, 0.2); color: var(--warning); border: 1px solid var(--warning); }
-  .badge-stopped { background: rgba(239, 68, 68, 0.2); color: var(--danger); border: 1px solid var(--danger); }
+  .badge-clear   { background: rgba(34, 197, 94, 0.2); color: var(--success); border: 1px solid var(--success); }
+  .badge-blocked { background: rgba(239, 68, 68, 0.2); color: var(--danger);  border: 1px solid var(--danger);  }
 
   /* Right Control Sidebar */
   #sidebar {
@@ -381,10 +380,7 @@
 
     const statusBadge = document.getElementById('hud-status');
     statusBadge.innerText = state.safety.status;
-    statusBadge.className = "badge " + (
-      state.safety.status === "CLEAR" ? "badge-clear" :
-      state.safety.status === "SLOWING" ? "badge-slowing" : "badge-stopped"
-    );
+    statusBadge.className = 'badge ' + (state.safety.status === 'BLOCKED' ? 'badge-blocked' : 'badge-clear');
   }
 
   // Render Loop

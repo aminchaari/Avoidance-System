@@ -11,6 +11,8 @@ log/
 Lidar_Try/
 IMPLEMENTATION_PLAN.md
 TUNING_GUIDE.md
+Avoidance_Guide.md
+AVOIDANCE_TUNING_STEP_BY_STEP.md
 src/Lidar_Euro/test/test_copyright.py
 src/Lidar_Euro/test/test_flake8.py
 src/Lidar_Euro/test/test_pep257.py

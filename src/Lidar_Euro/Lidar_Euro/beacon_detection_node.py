@@ -20,8 +20,7 @@ class BeaconDetectionNode(Node):
         super().__init__('beacon_detection_node')
         self.wall_mask = None  # built on first scan
 
-        self.sub_scan = self.create_subscription(
-            LaserScan, '/scan', self._on_scan, qos_profile_sensor_data)
+        self.sub_scan = self.create_subscription(LaserScan, '/scan', self._on_scan, qos_profile_sensor_data)
 
         self.pub_pos = self.create_publisher(Vector3, '/opponent/position', 10)
 
