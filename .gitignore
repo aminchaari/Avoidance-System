@@ -8,8 +8,9 @@ log/
 .vscode/
 *.swp
 *~
-Lidar_Try/
 Documentation/
 src/Lidar_Euro/test/test_copyright.py
 src/Lidar_Euro/test/test_flake8.py
 src/Lidar_Euro/test/test_pep257.py
+src/Lidar_Euro/__pycache__/
+graphify-out
