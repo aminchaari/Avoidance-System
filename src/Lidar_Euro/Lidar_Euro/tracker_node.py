@@ -17,8 +17,7 @@ class TrackerNode(Node):
         super().__init__('tracker_node')
         self.tracker = AlphaBetaTracker(cfg)
 
-        self.sub_pos = self.create_subscription(
-            Vector3, '/opponent/position', self._on_detection, 10)
+        self.sub_pos = self.create_subscription(Vector3, '/opponent/position', self._on_detection, 10)
 
         self.pub_track = self.create_publisher(Float64MultiArray, '/opponent/track', 10)
 

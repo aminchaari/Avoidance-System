@@ -1,6 +1,7 @@
 build/
 install/
 log/
+old/
 **/__pycache__/
 *.py[cod]
 *$py.class
