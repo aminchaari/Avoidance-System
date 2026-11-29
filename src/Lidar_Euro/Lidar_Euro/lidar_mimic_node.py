@@ -145,7 +145,7 @@ class LidarMimicNode(Node):
         angle_inc = (angle_max - angle_min) / float(num_beams)
 
         ranges = simulate_scan(
-            cfg.LIDAR_X, cfg.LIDAR_Y, cfg.LIDAR_YAW, cfg.ANGLE_SIGN,
+            cfg.LD19_X, cfg.LD19_Y, cfg.LD19_YAW, cfg.LD19_ANGLE_SIGN,
             angle_min, angle_max, num_beams,
             cfg.FIELD_W, cfg.FIELD_H,
             beacons=[(self.opp_x, self.opp_y, cfg.BEACON_RADIUS)],

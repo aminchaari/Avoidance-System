@@ -2,7 +2,7 @@
 calib_lidar_yaw.py — Milestone 1 Step 2 Calibration Tool.
 Monitors /opponent/position while moving a beacon in a circle around the Lidar.
 Calculates distance r = sqrt((x - lx)^2 + (y - ly)^2).
-Logs min/max/oscillation to verify LIDAR_YAW alignment.
+Logs min/max/oscillation to verify LD19_YAW alignment.
 """
 import math
 import rclpy
@@ -31,7 +31,7 @@ class CalibLidarYawNode(Node):
         if len(msg.data) < 2:
             return
         x, y = msg.data[0], msg.data[1]
-        r = math.hypot(x - cfg.LIDAR_X, y - cfg.LIDAR_Y)
+        r = math.hypot(x - cfg.LD19_X, y - cfg.LD19_Y)
         self.r_samples.append(r)
 
     def _report(self):
@@ -42,7 +42,7 @@ class CalibLidarYawNode(Node):
         r_avg = sum(self.r_samples) / len(self.r_samples)
         delta = r_max - r_min
 
-        status = "ALIGNED (delta <= 0.03m)" if delta <= 0.03 else "DRIFTING (adjust LIDAR_YAW)"
+        status = "ALIGNED (delta <= 0.03m)" if delta <= 0.03 else "DRIFTING (adjust LD19_YAW)"
         self.get_logger().info(
             f'Avg R: {r_avg:.3f} m | Min: {r_min:.3f} | Max: {r_max:.3f} | Delta: {delta:.3f} m | [{status}]'
         )

@@ -35,7 +35,9 @@ setup(
             # Legacy standalone beacon locator
             'beacon_locator = Lidar_Euro.beacon_locator:main',
             # New pipeline nodes
-            'beacon_detection_node = Lidar_Euro.beacon_detection_node:main',
+            'ld19_detection = Lidar_Euro.ld19_detection:main',
+            'a1_detection = Lidar_Euro.a1_detection:main',
+            'beacon_detection_node = Lidar_Euro.beacon_detection:main',
             'tracker_node = Lidar_Euro.tracker_node:main',
             'safety_node = Lidar_Euro.safety_node:main',
             'avoidance_node = Lidar_Euro.avoidance_node:main',

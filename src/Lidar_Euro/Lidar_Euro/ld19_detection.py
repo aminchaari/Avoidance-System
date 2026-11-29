@@ -1,5 +1,5 @@
 """
-beacon_detection_node.py — ROS 2 node: /scan → /opponent/position at 10 Hz.
+ld19_detection.py — ROS 2 node: /ld19_scan -> /opponent_pose_raw_LD19 at 10 Hz.
 Thin wrapper around core/beacon.py. All math lives in core/.
 """
 import rclpy
@@ -14,17 +14,18 @@ from Lidar_Euro.core.beacon import (
 )
 
 
-class BeaconDetectionNode(Node):
+class Ld19DetectionNode(Node):
 
     def __init__(self):
-        super().__init__('beacon_detection_node')
+        super().__init__('ld19_detection')
         self.wall_mask = None  # built on first scan
 
-        self.sub_scan = self.create_subscription(LaserScan, '/scan', self._on_scan, qos_profile_sensor_data)
+        self.sub_scan = self.create_subscription(
+            LaserScan, cfg.LD19_SCAN_TOPIC, self._on_scan, qos_profile_sensor_data)
 
-        self.pub_pos = self.create_publisher(Vector3, '/opponent/position', 10)
+        self.pub_pos = self.create_publisher(Vector3, '/opponent_pose_raw_LD19', 10)
 
-        self.get_logger().info('beacon_detection_node ready')
+        self.get_logger().info(f'ld19_detection ready ({cfg.LD19_SCAN_TOPIC} -> /opponent_pose_raw_LD19)')
 
     def _on_scan(self, scan):
         # Build wall mask once (needs scan geometry)
@@ -32,7 +33,7 @@ class BeaconDetectionNode(Node):
             n = len(scan.ranges)
             self.wall_mask = build_wall_mask(
                 scan.angle_min, scan.angle_increment, n,
-                cfg.LIDAR_X, cfg.LIDAR_Y, cfg.LIDAR_YAW, cfg.ANGLE_SIGN,
+                cfg.LD19_X, cfg.LD19_Y, cfg.LD19_YAW, cfg.LD19_ANGLE_SIGN,
                 cfg.FIELD_W, cfg.FIELD_H, cfg.WALL_MASK_MARGIN)
             self.get_logger().info(f'wall mask: {len(self.wall_mask)} beams masked')
 
@@ -51,7 +52,10 @@ class BeaconDetectionNode(Node):
             r_mean, theta_mean, chord_w = result
             mx, my = push_and_transform(
                 r_mean, theta_mean, cfg.BEACON_RADIUS,
-                cfg.LIDAR_X, cfg.LIDAR_Y, cfg.LIDAR_YAW, cfg.ANGLE_SIGN)
+                cfg.LD19_X, cfg.LD19_Y, cfg.LD19_YAW, cfg.LD19_ANGLE_SIGN)
+
+            if not (0.0 <= mx <= cfg.FIELD_W and 0.0 <= my <= cfg.FIELD_H):
+                continue
 
             # Publish map-frame position
             msg = Vector3()
@@ -63,7 +67,7 @@ class BeaconDetectionNode(Node):
 
 def main(args=None):
     rclpy.init(args=args)
-    node = BeaconDetectionNode()
+    node = Ld19DetectionNode()
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:

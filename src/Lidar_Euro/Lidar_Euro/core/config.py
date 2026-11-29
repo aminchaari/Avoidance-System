@@ -17,11 +17,25 @@ ROBOT_HALF_H = ROBOT_H / 2.0
 BEACON_RADIUS = 0.035  # push from front surface to center
 OPP_RADIUS = 0.15      # adversary body radius (m)
 
-# ── Lidar fixed pose on the field (balise mount) ──
-LIDAR_X = 1.75
-LIDAR_Y = -0.07
-LIDAR_YAW = 3.6       # radians
-ANGLE_SIGN = -1.0      # scan direction correction
+# ── LD19 fixed pose on the field (balise mount) ──
+LD19_X = 1.75
+LD19_Y = -0.07
+LD19_YAW = 3.6          # radians
+LD19_ANGLE_SIGN = -1.0  # scan direction correction
+LD19_SCAN_TOPIC = '/ld19_scan'
+LD19_R_STD = 0.03       # measurement noise std (m) for Kalman fusion
+
+# ── RPLIDAR A1 pose on the robot (robot-mounted) ──
+A1_OFFSET_X = 0.0       # mounting offset X in robot frame (m)
+A1_OFFSET_Y = 0.0       # mounting offset Y in robot frame (m)
+A1_YAW = 0.0            # mounting yaw offset relative to robot heading (rad)
+A1_ANGLE_SIGN = 1.0     # scan direction correction (verify on hardware)
+A1_SCAN_TOPIC = '/a1_scan'
+A1_SCAN_HZ = 6.7
+A1_SCAN_DURATION = 1.0 / A1_SCAN_HZ  # ~0.149 s deskew window
+A1_MIN_RANGE = 0.10     # m - ignore robot self-hits
+A1_MAX_RANGE = 2.00     # m - limit range on field
+A1_R_STD = 0.20         # measurement noise std (m) for Kalman fusion
 
 # ── Beacon detection ──
 MIN_RANGE = 0.15

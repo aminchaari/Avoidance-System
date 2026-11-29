@@ -37,7 +37,7 @@ class TestLidarSim:
 
     def test_scan_generates_correct_length(self):
         ranges = simulate_scan(
-            cfg.LIDAR_X, cfg.LIDAR_Y, cfg.LIDAR_YAW, cfg.ANGLE_SIGN,
+            cfg.LD19_X, cfg.LD19_Y, cfg.LD19_YAW, cfg.LD19_ANGLE_SIGN,
             -math.pi, math.pi, 720,
             cfg.FIELD_W, cfg.FIELD_H,
             beacons=[(1.5, 1.0, cfg.BEACON_RADIUS)]
@@ -54,7 +54,7 @@ class TestLidarSim:
         angle_inc = (angle_max - angle_min) / float(num_beams)
 
         ranges = simulate_scan(
-            cfg.LIDAR_X, cfg.LIDAR_Y, cfg.LIDAR_YAW, cfg.ANGLE_SIGN,
+            cfg.LD19_X, cfg.LD19_Y, cfg.LD19_YAW, cfg.LD19_ANGLE_SIGN,
             angle_min, angle_max, num_beams,
             cfg.FIELD_W, cfg.FIELD_H,
             beacons=[(opp_x, opp_y, cfg.BEACON_RADIUS)],
@@ -63,7 +63,7 @@ class TestLidarSim:
 
         wall_mask = build_wall_mask(
             angle_min, angle_inc, num_beams,
-            cfg.LIDAR_X, cfg.LIDAR_Y, cfg.LIDAR_YAW, cfg.ANGLE_SIGN,
+            cfg.LD19_X, cfg.LD19_Y, cfg.LD19_YAW, cfg.LD19_ANGLE_SIGN,
             cfg.FIELD_W, cfg.FIELD_H, cfg.WALL_MASK_MARGIN
         )
 
@@ -81,7 +81,7 @@ class TestLidarSim:
             r_mean, theta_mean, chord_w = result
             mx, my = push_and_transform(
                 r_mean, theta_mean, cfg.BEACON_RADIUS,
-                cfg.LIDAR_X, cfg.LIDAR_Y, cfg.LIDAR_YAW, cfg.ANGLE_SIGN
+                cfg.LD19_X, cfg.LD19_Y, cfg.LD19_YAW, cfg.LD19_ANGLE_SIGN
             )
             detected.append((mx, my))
 
