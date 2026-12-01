@@ -41,13 +41,14 @@ setup(
             'avoidance_node = Lidar_Euro.avoidance_node:main',
             # RShow Studio & Simulator
             'rshow_node = Lidar_Euro.rshow_node:main',
-            # Ditchable bench simulation nodes (STM32 & Lidar)
-            'lidar_mimic_node = Lidar_Euro.lidar_mimic_node:main',
-            'stm32_mimic_node = Lidar_Euro.stm32_mimic_node:main',
             # Calibration nodes
             'calib_velocity_compare = Lidar_Euro.calib.calib_velocity_compare:main',
             'calib_lidar_yaw = Lidar_Euro.calib.calib_lidar_yaw:main',
             'calib_position_error = Lidar_Euro.calib.calib_position_error:main',
+            # Ditchable bench simulation nodes (STM32 & Lidar)
+            'lidar_mimic_node = Lidar_Euro.lidar_mimic_node:main',
+            'stm32_mimic_node = Lidar_Euro.stm32_mimic_node:main',
+
         ],
     },
 )
