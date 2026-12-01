@@ -14,7 +14,6 @@ from Lidar_Euro.core import config as cfg
 from Lidar_Euro.core.beacon import filter_beacon, push_and_transform
 from Lidar_Euro.core.deskew import deskew_scan, cluster_points
 
-
 class A1DetectionNode(Node):
 
     def __init__(self):

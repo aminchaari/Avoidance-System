@@ -47,7 +47,7 @@ class LidarMimicNode(Node):
         self.create_subscription(Float32, '/simulator/opp_max_speed', self._on_speed_set, 10)
 
         # 10 Hz Lidar Publisher with sensor_data QoS matching beacon_detection_node
-        self.pub_scan = self.create_publisher(LaserScan, '/scan', qos_profile_sensor_data)
+        self.pub_scan = self.create_publisher(LaserScan, '/ld19_scan', qos_profile_sensor_data)
 
         # Simulation loop at 50 Hz, scan published at 10 Hz (every 5 ticks)
         self.sim_timer = self.create_timer(1.0 / 50.0, self._sim_tick)

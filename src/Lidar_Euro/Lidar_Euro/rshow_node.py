@@ -45,7 +45,6 @@ class RShowNode(Node):
         # Subscribers (Pure observation of real/simulated pipeline)
         self.create_subscription(Vector3, '/robot_pose_raw', self._on_robot_pose, 50)
         self.create_subscription(Vector3, '/robot_vel_raw', self._on_robot_vel, 50)
-        self.create_subscription(Vector3, '/robot_cmd_vel_raw', self._on_robot_cmd_vel, 50)
         self.create_subscription(Vector3, '/robot_target_raw', self._on_robot_target, 50)
         self.create_subscription(Float64MultiArray, '/opponent/track', self._on_opponent_track, 50)
         self.create_subscription(Float32, '/safety/speed_limit', self._on_speed_limit, 50)
@@ -66,9 +65,6 @@ class RShowNode(Node):
 
     def _on_robot_vel(self, msg: Vector3):
         self.hub.state['robot']['v_act'] = float(msg.x)
-
-    def _on_robot_cmd_vel(self, msg: Vector3):
-        self.hub.state['robot']['v_cmd'] = float(msg.x)
 
     def _on_robot_target(self, msg: Vector3):
         self.hub.state['target']['x'] = float(msg.x)
@@ -177,7 +173,7 @@ class WebSocketHub:
         self.on_margin_change = None
 
         self.state = {
-            'robot': {'x': 0.25, 'y': 1.00, 'theta': 0.0, 'v_act': 0.0, 'v_cmd': 0.0},
+            'robot': {'x': 0.25, 'y': 1.00, 'theta': 0.0, 'v_act': 0.0},
             'target': {'x': 0.25, 'y': 1.00},
             'waypoints': [],
             'current_wp_idx': 0,
@@ -260,7 +256,7 @@ class WSHandler(tornado.websocket.WebSocketHandler):
             elif msg_type == 'reset':
                 self.hub.state['flags']['running'] = False
                 self.hub.state['waypoints'] = []
-                self.hub.state['robot'] = {'x': 0.25, 'y': 1.00, 'theta': 0.0, 'v_act': 0.0, 'v_cmd': 0.0}
+                self.hub.state['robot'] = {'x': 0.25, 'y': 1.00, 'theta': 0.0, 'v_act': 0.0}
                 self.hub.state['opp'] = {'x': 2.75, 'y': 1.00, 'vx': 0.0, 'vy': 0.0, 'sigma': 0.03, 'valid': False}
                 if self.hub.on_reset_trigger:
                     self.hub.on_reset_trigger()

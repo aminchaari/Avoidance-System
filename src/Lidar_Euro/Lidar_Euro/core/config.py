@@ -3,6 +3,9 @@ config.py — All tunable constants for the Eurobot avoidance system.
 Grouped by subsystem. Import as: from Lidar_Euro.core.config import *
 """
 
+# ── Field includes  ──
+from math import hypot
+
 # ── Field dimensions (meters) ──
 FIELD_W = 3.0
 FIELD_H = 2.0
@@ -15,12 +18,12 @@ ROBOT_HALF_H = ROBOT_H / 2.0
 
 # ── Beacon (opponent cylinder) ──
 BEACON_RADIUS = 0.035  # push from front surface to center
-OPP_RADIUS = 0.15      # adversary body radius (m)
+OPP_RADIUS = hypot(0.15,0.15)      # adversary body radius (m)
 
 # ── LD19 fixed pose on the field (balise mount) ──
-LD19_X = 1.75
-LD19_Y = -0.07
-LD19_YAW = 3.6          # radians
+LD19_X = 1.502
+LD19_Y = -0.045
+LD19_YAW = -0.005         # radians
 LD19_ANGLE_SIGN = -1.0  # scan direction correction
 LD19_SCAN_TOPIC = '/ld19_scan'
 LD19_R_STD = 0.03       # measurement noise std (m) for Kalman fusion

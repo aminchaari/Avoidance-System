@@ -22,7 +22,6 @@ class SafetyNode(Node):
         self.robot_theta = 0.0
         self.v_act = 0.0
         self.omega_act = 0.0
-        self.v_cmd = 0.0
         self.goal_x = 0.0
         self.goal_y = 0.0
 
@@ -43,7 +42,6 @@ class SafetyNode(Node):
         self.create_subscription(Float64MultiArray, '/opponent/track', self._on_track, 10)
         self.create_subscription(Vector3, '/robot_pose_raw', self._on_pose, 10)
         self.create_subscription(Vector3, '/robot_vel_raw', self._on_vel, 10)
-        self.create_subscription(Vector3, '/robot_cmd_vel_raw', self._on_cmd_vel, 10)
         self.create_subscription(Vector3, '/robot_target_raw', self._on_target, 10)
         self.create_subscription(Float32, '/safety/margin_set', self._on_margin_set, 10)
 
@@ -81,9 +79,6 @@ class SafetyNode(Node):
         self.v_act = msg.x
         self.omega_act = msg.y
 
-    def _on_cmd_vel(self, msg):
-        self.v_cmd = msg.x
-
     def _on_target(self, msg):
         self.goal_x = msg.x
         self.goal_y = msg.y
@@ -107,7 +102,7 @@ class SafetyNode(Node):
 
         limit = compute_speed_limit(
             self.robot_x, self.robot_y, self.robot_theta,
-            self.v_act, self.v_cmd,
+            self.v_act,
             self.goal_x, self.goal_y,
             self.opp_x, self.opp_y, self.opp_vx, self.opp_vy,
             self.opp_sigma, valid, cfg,

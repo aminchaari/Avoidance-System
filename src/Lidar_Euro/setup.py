@@ -32,8 +32,6 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            # Legacy standalone beacon locator
-            'beacon_locator = Lidar_Euro.beacon_locator:main',
             # New pipeline nodes
             'ld19_detection = Lidar_Euro.ld19_detection:main',
             'a1_detection = Lidar_Euro.a1_detection:main',

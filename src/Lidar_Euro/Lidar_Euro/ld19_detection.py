@@ -23,7 +23,8 @@ class Ld19DetectionNode(Node):
         self.sub_scan = self.create_subscription(
             LaserScan, cfg.LD19_SCAN_TOPIC, self._on_scan, qos_profile_sensor_data)
 
-        self.pub_pos = self.create_publisher(Vector3, '/opponent_pose_raw_LD19', 10)
+        #self.pub_pos = self.create_publisher(Vector3, '/opponent_pose_raw_LD19', 10)
+        self.pub_pos = self.create_publisher(Vector3, '/opponent/position', 10)  #just for testing without A1M8 lidar
 
         self.get_logger().info(f'ld19_detection ready ({cfg.LD19_SCAN_TOPIC} -> /opponent_pose_raw_LD19)')
 

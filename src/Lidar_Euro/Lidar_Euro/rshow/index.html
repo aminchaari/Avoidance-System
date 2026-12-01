@@ -97,7 +97,6 @@
     <div>State: <span id="hud-status" class="badge badge-clear">CLEAR</span></div>
     <div>Speed Limit: <span id="hud-limit" class="hud-val">1.00 m/s</span></div>
     <div>Act Speed: <span id="hud-vact" class="hud-val">0.00 m/s</span></div>
-    <div>Cmd Speed: <span id="hud-vcmd" class="hud-val">0.00 m/s</span></div>
     <div>Dist Goal: <span id="hud-dgoal" class="hud-val">0.00 m</span></div>
     <div>Dist Opp: <span id="hud-dopp" class="hud-val">0.00 m</span></div>
   </div>
@@ -190,7 +189,7 @@
   mapImg.src = 'Eurobot2027_map.png';
 
   let state = {
-    robot: { x: 0.25, y: 1.00, theta: 0.0, v_act: 0.0, v_cmd: 0.0 },
+    robot: { x: 0.25, y: 1.00, theta: 0.0, v_act: 0.0 },
     waypoints: [],
     current_wp_idx: 0,
     target: { x: 0.25, y: 1.00 },
@@ -322,7 +321,7 @@
   document.getElementById('btn-reset-scene').addEventListener('click', () => {
     state.waypoints = [];
     state.flags.running = false;
-    state.robot = { x: 0.25, y: 1.00, theta: 0.0, v_act: 0.0, v_cmd: 0.0 };
+    state.robot = { x: 0.25, y: 1.00, theta: 0.0, v_act: 0.0 };
     state.opp = { x: 2.75, y: 1.00, vx: 0.0, vy: 0.0, sigma: 0.03, valid: false };
     updateRunButton();
     sendReset();
@@ -366,7 +365,6 @@
   function updateHUD() {
     document.getElementById('hud-limit').innerText = state.safety.speed_limit.toFixed(2) + " m/s";
     document.getElementById('hud-vact').innerText = state.robot.v_act.toFixed(2) + " m/s";
-    document.getElementById('hud-vcmd').innerText = state.robot.v_cmd.toFixed(2) + " m/s";
 
     const dOpp = Math.hypot(state.robot.x - state.opp.x, state.robot.y - state.opp.y);
     document.getElementById('hud-dopp').innerText = dOpp.toFixed(2) + " m";

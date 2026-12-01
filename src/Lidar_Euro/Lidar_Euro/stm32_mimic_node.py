@@ -1,6 +1,6 @@
 """
 stm32_mimic_node.py — Simulates Eurobot differential drive robot and STM32 motion controller.
-Publishes /robot_pose_raw, /robot_vel_raw, /robot_cmd_vel_raw, /robot_target_raw at 50 Hz.
+Publishes /robot_pose_raw, /robot_vel_raw, /robot_target_raw at 50 Hz.
 Executes user waypoint sequences with trapezoidal profile, strictly clamped by /safety/speed_limit.
 Ditchable bench simulation: drop when real STM32 hardware is connected.
 """
@@ -26,7 +26,6 @@ class STM32MimicNode(Node):
         self.y = self.start_y
         self.theta = self.start_theta
         self.v_act = 0.0
-        self.v_cmd = 0.0
 
         # Dynamics
         self.v_max = cfg.V_MAX
@@ -38,7 +37,7 @@ class STM32MimicNode(Node):
         self.waypoints = []
         self.current_wp_idx = 0
         self.running = False
-        self.speed_limit = 1.0
+        self.speed_limit = 1.5
 
         # Subscriptions
         self.create_subscription(PoseArray, '/mission/waypoints', self._on_waypoints, 10)
@@ -49,7 +48,6 @@ class STM32MimicNode(Node):
         # 50 Hz Publishers matching STM32 contract
         self.pub_pose = self.create_publisher(Vector3, '/robot_pose_raw', 10)
         self.pub_vel = self.create_publisher(Vector3, '/robot_vel_raw', 10)
-        self.pub_cmd_vel = self.create_publisher(Vector3, '/robot_cmd_vel_raw', 10)
         self.pub_target = self.create_publisher(Vector3, '/robot_target_raw', 10)
 
         # 50 Hz simulation loop
@@ -74,7 +72,6 @@ class STM32MimicNode(Node):
             self.y = self.start_y
             self.theta = self.start_theta
             self.v_act = 0.0
-            self.v_cmd = 0.0
             self.current_wp_idx = 0
             self.get_logger().info('STM32 reset to start position (0.25, 1.00)')
 
@@ -117,8 +114,6 @@ class STM32MimicNode(Node):
             if abs(heading_diff) > 0.5:
                 v_target *= max(0.1, math.cos(heading_diff))
 
-            self.v_cmd = v_target
-
             # Apply safety speed limit
             allowed_v = min(v_target, self.speed_limit)
             if allowed_v < self.v_act:
@@ -132,7 +127,6 @@ class STM32MimicNode(Node):
         elif self.running and self.waypoints and dist_to_goal <= 0.03:
             # Reached current waypoint
             self.v_act = 0.0
-            self.v_cmd = 0.0
             if self.current_wp_idx < len(self.waypoints) - 1:
                 self.current_wp_idx += 1
             else:
@@ -141,7 +135,6 @@ class STM32MimicNode(Node):
         else:
             # Stopped or braking
             self.v_act = max(0.0, self.v_act - self.a_brake * dt)
-            self.v_cmd = 0.0
 
         # Publish 50 Hz STM32 topics
         p_msg = Vector3(x=float(self.x), y=float(self.y), z=float(self.theta))
@@ -149,9 +142,6 @@ class STM32MimicNode(Node):
 
         v_msg = Vector3(x=float(self.v_act), y=0.0, z=0.0)
         self.pub_vel.publish(v_msg)
-
-        cv_msg = Vector3(x=float(self.v_cmd), y=0.0, z=0.0)
-        self.pub_cmd_vel.publish(cv_msg)
 
         tg_msg = Vector3(x=float(tgt['x']), y=float(tgt['y']), z=0.0)
         self.pub_target.publish(tg_msg)

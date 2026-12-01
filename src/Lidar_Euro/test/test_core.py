@@ -191,7 +191,7 @@ class TestSafety:
         # Opponent is far beyond goal, travel clamped to D_goal=0.3
         limit = compute_speed_limit(
             robot_x=0.0, robot_y=0.0, robot_theta=0.0,
-            v_act=0.0, v_cmd=cfg.V_MAX,
+            v_act=0.0,
             goal_x=0.3, goal_y=0.0,
             opp_x=2.0, opp_y=0.0, opp_vx=0.0, opp_vy=0.0,
             sigma=0.03, valid=True,
@@ -201,7 +201,7 @@ class TestSafety:
     def test_stale_returns_stale_limit(self):
         limit = compute_speed_limit(
             robot_x=0.0, robot_y=0.0, robot_theta=0.0,
-            v_act=0.0, v_cmd=0.3,
+            v_act=0.0,
             goal_x=1.0, goal_y=0.0,
             opp_x=0.5, opp_y=0.0, opp_vx=0.0, opp_vy=0.0,
             sigma=0.03, valid=False,

@@ -24,7 +24,7 @@ def slide_position(v, tau, T_lat, a_brake):
 
 
 def compute_speed_limit(robot_x, robot_y, robot_theta,
-                        v_act, v_cmd,
+                        v_act,
                         goal_x, goal_y,
                         opp_x, opp_y, opp_vx, opp_vy,
                         sigma, valid, cfg, prev_limit, dt):
@@ -48,7 +48,7 @@ def compute_speed_limit(robot_x, robot_y, robot_theta,
         -(opp_x - robot_x) * sin_th + (opp_y - robot_y) * cos_th,
         cfg.ROBOT_HALF_W, cfg.ROBOT_HALF_H)
 
-    v_top = max(cfg.V_MAX, abs(v_cmd))
+    v_top = cfg.V_MAX
     best = 0.0
 
     # Sweep from highest candidate speed down to 0
