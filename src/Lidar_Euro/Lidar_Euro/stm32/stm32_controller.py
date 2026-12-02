@@ -91,7 +91,6 @@ class STM32Controller:
     # ---------------------------------------------------------
     # ODOMETRY
     # ---------------------------------------------------------
-
     def odometry_callback(self, msg):
         self.x = msg.x
         self.y = msg.y
@@ -174,7 +173,7 @@ class STM32Controller:
     # ---------------------------------------------------------
     # WAIT_FPR_COMPLETION
     # ---------------------------------------------------------
-    def _wait_for_completion(self, timeout=30.0):
+    def wait_for_completion(self, timeout=30.0):
         self.get_logger().info('stm_command ready, waiting for completion ...')
         if not self.is_done_event.wait(timeout=timeout):
             self.get_logger().error(
@@ -187,6 +186,7 @@ class STM32Controller:
             self._saw_busy = False
         self.is_done_event.clear()
         return True
+
 
 def main(args=None):
 

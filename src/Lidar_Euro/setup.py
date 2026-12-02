@@ -46,9 +46,10 @@ setup(
             'calib_lidar_yaw = Lidar_Euro.calib.calib_lidar_yaw:main',
             'calib_position_error = Lidar_Euro.calib.calib_position_error:main',
             # Ditchable bench simulation nodes (STM32 & Lidar)
-            'lidar_mimic_node = Lidar_Euro.lidar_mimic_node:main',
-            'stm32_mimic_node = Lidar_Euro.stm32_mimic_node:main',
-
+            'lidar_mimic_node = Lidar_Euro.mimic.lidar_mimic_node:main',
+            'stm32_mimic_node = Lidar_Euro.mimic.stm32_mimic_node:main',
+            # Real Stm32 
+            'stm32_node = Lidar_Euro.stm32.stm32_controller:main',
         ],
     },
 )
