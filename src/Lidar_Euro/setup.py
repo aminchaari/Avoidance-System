@@ -13,7 +13,7 @@ setup(
     version='1.0.0',
     packages=find_packages(exclude=['test']),
     package_data={
-        'Lidar_Euro': ['rshow/*'],
+        'Lidar_Euro': ['RoboScope/frontend/*'],
     },
     data_files=[
         ('share/ament_index/resource_index/packages',
@@ -39,8 +39,8 @@ setup(
             'tracker_node = Lidar_Euro.tracker_node:main',
             'safety_node = Lidar_Euro.safety_node:main',
             'avoidance_node = Lidar_Euro.avoidance_node:main',
-            # RShow Studio & Simulator
-            'rshow_node = Lidar_Euro.rshow_node:main',
+            # RoboScope Dashboard
+            'roboscope = Lidar_Euro.RoboScope.backend.run:main',
             # Calibration nodes
             'calib_velocity_compare = Lidar_Euro.calib.calib_velocity_compare:main',
             'calib_lidar_yaw = Lidar_Euro.calib.calib_lidar_yaw:main',

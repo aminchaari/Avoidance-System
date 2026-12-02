@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eurobot 2027 — RoboScope</title>
+  <style>
+    :root {
+      --bg-primary: #0B0B0B;
+      --bg-panel: #141414;
+      --bg-secondary: #1C1C1C;
+
+      --border: #2A2A2A;
+
+      --text-primary: #F5F5F5;
+      --text-secondary: #A0A0A0;
+      --text-muted: #666666;
+
+      --white: #FFFFFF;
+      --black: #000000;
+
+      --radius: 10px;
+      --gap: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .app {
+      min-height: 100vh;
+      padding: 18px 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+    }
+
+    /* ---------- Top bar ---------- */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .topbar h1 { font-size: 20px; font-weight: 600; }
+
+    .topbar-telemetry {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .tele-chip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .tele-name {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--white);
+      white-space: nowrap;
+    }
+
+    .tele-values {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .tele-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tele-group + .tele-group {
+      padding-left: 14px;
+      border-left: 1px solid var(--border);
+    }
+
+    .tele-label {
+      color: var(--text-muted);
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+    }
+
+    .tele-values strong {
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+
+    .badge {
+      padding: 3px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--bg-secondary);
+      color: var(--white);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .06em;
+    }
+
+    .muted { color: var(--text-muted); font-size: 12px; letter-spacing: .04em; }
+
+    /* ---------- Layout ---------- */
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(420px, 1fr) auto;
+      gap: var(--gap);
+      align-items: stretch;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    /* 2x2 small containers on top, 1 large log container spanning full width below */
+    .sidebar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 110px 110px minmax(240px, 1fr);
+      gap: var(--gap);
+      min-height: 0;
+    }
+
+    .card {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .sidebar .log {
+      grid-column: 1 / -1;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .log-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .log-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .label {
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    /* ---------- Field monitor ---------- */
+    .monitor {
+      padding: 14px;
+      width: fit-content;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+    .panel-head h2 {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: .04em;
+    }
+
+    .field-scroll {
+      overflow-x: auto;
+      border-radius: 8px;
+    }
+
+    /* 3 m x 2 m -> 3:2 aspect ratio */
+    .field {
+      width: min(calc((100vh - 150px) * 1.5), calc(100vw - 560px));
+      min-width: 520px;
+      aspect-ratio: 3 / 2;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .field img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    #field-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1024px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        grid-template-columns: repeat(2, 1fr);
+        grid-template-rows: 110px 110px 240px;
+      }
+      .monitor { width: 100%; }
+      .field {
+        width: 100%;
+        min-width: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1>RoboScope</h1>
+
+        <div class="topbar-telemetry">
+          <div class="tele-chip">
+            <span class="tele-name">My Robot</span>
+            <div class="tele-values">
+              <span class="tele-group">
+                <span class="tele-label">Odometry</span>
+                (x: <strong id="odom-x">0.00</strong>, y: <strong id="odom-y">0.00</strong>, &theta;: <strong id="odom-theta">0.00</strong>)
+              </span>
+              <span class="tele-group">
+                <span class="tele-label">Speed</span>
+                (Vx: <strong id="speed-vx">0.00</strong>, Vy: <strong id="speed-vy">0.00</strong>)
+              </span>
+            </div>
+          </div>
+
+          <div class="tele-chip">
+            <span class="tele-name">Opponent</span>
+            <div class="tele-values">
+              <span class="tele-group">
+                <span class="tele-label">Odometry</span>
+                (x: <strong id="opp-x">0.00</strong>, y: <strong id="opp-y">0.00</strong>)
+              </span>
+              <span class="tele-group">
+                <span class="tele-label">Speed</span>
+                (Vx: <strong id="opp-vx">0.00</strong>, Vy: <strong id="opp-vy">0.00</strong>)
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span class="badge">READY</span>
+        <span class="muted">MATCH 01:40</span>
+      </div>
+    </header>
+
+    <div class="layout">
+
+      <!-- Left column: 4 small containers (2x2) + 1 large log container -->
+      <aside class="sidebar">
+        <section class="panel card">
+          <span class="label">Idle</span>
+        </section>
+
+        <section class="panel card">
+          <span class="label">State</span>
+        </section>
+
+        <section class="panel card">
+          <span class="label">Safe Speed</span>
+        </section>
+
+        <section class="panel card">
+          <span class="label">Telemetry</span>
+        </section>
+
+        <section class="panel log">
+          <div class="log-head">
+            <span class="label">Logs</span>
+            <span class="muted">LIVE</span>
+          </div>
+          <div class="log-body" id="log-container"></div>
+        </section>
+      </aside>
+
+      <!-- Right: field monitor -->
+      <main class="monitor panel">
+        <div class="panel-head">
+          <h2>FIELD MONITOR</h2>
+          <span class="muted">LIVE POSITION &middot; 3000 &times; 2000 mm</span>
+        </div>
+
+        <div class="field-scroll">
+          <div class="field">
+            <img src="Eurobot2027_map.png" alt="Eurobot 2027 field map">
+            <canvas id="field-canvas"></canvas>
+          </div>
+        </div>
+      </main>
+
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
