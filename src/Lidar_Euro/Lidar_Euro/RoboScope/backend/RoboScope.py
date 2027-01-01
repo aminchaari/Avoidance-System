@@ -9,8 +9,8 @@ class RoboScope(Node):
         super().__init__('RoboScopeNode')
 
         #------Attributes------#
-        self.x = 0.0
-        self.y = 0.0
+        self.x = 0.25
+        self.y = 1.0
         self.z = 0.0
         self.vx = 0.0
         self.vy = 0.0
@@ -25,8 +25,8 @@ class RoboScope(Node):
         self.safe_speed = 0.0
         self.idle = 1
 
-        self.opp_x = 0.0
-        self.opp_y = 0.0
+        self.opp_x = 2.75
+        self.opp_y = 1.0
         self.opp_vx = 0.0
         self.opp_vy = 0.0
         self.pending_logs = []

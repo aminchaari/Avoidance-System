@@ -24,12 +24,9 @@ class A1DetectionNode(Node):
         self.v_linear = 0.0
         self.omega = 0.0
 
-        self.sub_scan = self.create_subscription(
-            LaserScan, cfg.A1_SCAN_TOPIC, self._on_scan, qos_profile_sensor_data)
-        self.sub_pose = self.create_subscription(
-            Vector3, '/robot_pose_raw', self._on_pose, 10)
-        self.sub_vel = self.create_subscription(
-            Vector3, '/robot_vel_raw', self._on_vel, 10)
+        self.sub_scan = self.create_subscription(LaserScan, '/a1_scan', self._on_scan, qos_profile_sensor_data)
+        self.sub_pose = self.create_subscription(Vector3, '/robot_pose_raw', self._on_pose, 10)
+        self.sub_vel = self.create_subscription(Vector3, '/robot_vel_raw', self._on_vel, 10)
 
         self.pub_pos = self.create_publisher(Vector3, '/opponent_pose_raw_A1', 10)
 

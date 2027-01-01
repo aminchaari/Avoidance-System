@@ -25,9 +25,7 @@ class STM32Controller:
         float32 arg8
         float32 arg9
         float32 arg10
-
         ---
-
         bool result
 
     All commands return a single bool:
